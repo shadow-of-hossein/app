@@ -1,6 +1,6 @@
 export type AgeGroup = "under_18" | "18_plus";
 export type ProfileInput = {
-  display_name?: string; age_group?: string; country_code?: string; ui_language?: string;
+  display_name?: string; age_group?: string | null; country_code?: string; ui_language?: string;
   languages?: string[]; interests?: string[]; introduction?: string;
   communication_style?: string; friendship_goals?: string[]; profile_visibility?: string;
 };
