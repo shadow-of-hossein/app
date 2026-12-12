@@ -1,25 +1,37 @@
 import { createClient } from "@supabase/supabase-js";
-import { NextResponse } from "next/server";\nimport { createHmac, timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
-const allowedLanguages = new Set(["en","fa","de","fr","es","it","pt","ru","tr","ar","ja","ko","zh"]);
+const allowedLanguages = new Set(["en","fa","de","fr","es","it","pt","ru","ar","ja","ko","zh"]);
 const cleanList = (value: unknown, max = 20) =>
   Array.isArray(value) ? value.filter((x): x is string => typeof x === "string").map(x => x.trim()).filter(Boolean).slice(0, max) : [];
 
 export async function POST(request: Request) {
-  const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");\n  const importSecret = process.env.CHATGPT_IMPORT_SECRET;\n  if (!importSecret) return NextResponse.json({ error: "ChatGPT import connection is not configured." }, { status: 503 });
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const importSecret = process.env.CHATGPT_IMPORT_SECRET;
+  if (!importSecret) return NextResponse.json({ error: "ChatGPT import connection is not configured." }, { status: 503 });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!token || !url || !key) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
   const supabase = createClient(url, key, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
+    global: { headers: { Authorization: "Bearer " + token } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
   const { data: auth, error: authError } = await supabase.auth.getUser(token);
   if (authError || !auth.user) return NextResponse.json({ error: "Invalid session." }, { status: 401 });
 
+  const rawBody = await request.text();
+  const suppliedSignature = request.headers.get("x-cg-signature") || "";
+  const expectedSignature = createHmac("sha256", importSecret).update(rawBody).digest();
+  let receivedSignature: Buffer;
+  try { receivedSignature = Buffer.from(suppliedSignature, "hex"); } catch { return NextResponse.json({ error: "Invalid signature." }, { status: 401 }); }
+  if (receivedSignature.length !== expectedSignature.length || !timingSafeEqual(receivedSignature, expectedSignature)) {
+    return NextResponse.json({ error: "Invalid signature." }, { status: 401 });
+  }
+
   let body: Record<string, unknown>;
-  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
+  try { body = JSON.parse(rawBody); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
 
   const displayName = typeof body.display_name === "string" ? body.display_name.trim().slice(0, 40) : "";
   const ageGroup = body.age_group === "under_18" || body.age_group === "18_plus" ? body.age_group : null;
