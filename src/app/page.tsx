@@ -7,7 +7,8 @@ type Profile={id:string;display_name:string;age_group:AgeGroup|null;age_group_so
 type SocialProfile=Pick<Profile,"id"|"display_name"|"age_group"|"country_code"|"languages"|"interests"|"introduction">;
 type RequestRow={id:string;sender_id:string;receiver_id:string;status:string;sender?:SocialProfile;receiver?:SocialProfile};
 type Friendship={id:string;user_a:string;user_b:string;other?:SocialProfile};
-type Message={id:string;sender_id:string;body:string;created_at:string};\ntype RawSocialProfile={profile_id:string;display_name:string;age_group:AgeGroup|null;country_code:string|null;languages:string[];interests:string[];introduction:string};
+type Message={id:string;sender_id:string;body:string;created_at:string};
+type RawSocialProfile={profile_id:string;display_name:string;age_group:AgeGroup|null;country_code:string|null;languages:string[];interests:string[];introduction:string};
 const split=(v:string)=>v.split(",").map(x=>x.trim()).filter(Boolean);
 const err=(e:unknown)=>e instanceof Error?e.message:"Something went wrong.";
 const countries=["US","GB","DE","FR","IR","TR","IN","JP","BR","CA","NL","ES","IT","RU","KR","AU","OTHER"];
