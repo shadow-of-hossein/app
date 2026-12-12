@@ -1,0 +1,48 @@
+import { createClient } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
+
+const allowedLanguages = new Set(["en","fa","de","fr","es","it","pt","ru","tr","ar","ja","ko","zh"]);
+const cleanList = (value: unknown, max = 20) =>
+  Array.isArray(value) ? value.filter((x): x is string => typeof x === "string").map(x => x.trim()).filter(Boolean).slice(0, max) : [];
+
+export async function POST(request: Request) {
+  const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!token || !url || !key) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+
+  const supabase = createClient(url, key, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  const { data: auth, error: authError } = await supabase.auth.getUser(token);
+  if (authError || !auth.user) return NextResponse.json({ error: "Invalid session." }, { status: 401 });
+
+  let body: Record<string, unknown>;
+  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
+
+  const displayName = typeof body.display_name === "string" ? body.display_name.trim().slice(0, 40) : "";
+  const ageGroup = body.age_group === "under_18" || body.age_group === "18_plus" ? body.age_group : null;
+  if (!displayName || !ageGroup) return NextResponse.json({ error: "Explicit display name and age information are required." }, { status: 400 });
+
+  const rawLanguage = typeof body.ui_language === "string" ? body.ui_language.toLowerCase().slice(0, 2) : "en";
+  const profile = {
+    id: auth.user.id,
+    display_name: displayName,
+    age_group: ageGroup,
+    age_group_source: "chatgpt_context",
+    age_group_status: "inferred",
+    country_code: typeof body.country_code === "string" ? body.country_code.slice(0, 12) : "OTHER",
+    ui_language: allowedLanguages.has(rawLanguage) ? rawLanguage : "en",
+    languages: cleanList(body.languages),
+    interests: cleanList(body.interests),
+    introduction: typeof body.introduction === "string" ? body.introduction.slice(0, 500) : "",
+    communication_style: typeof body.communication_style === "string" ? body.communication_style.slice(0, 160) : null,
+    friendship_goals: cleanList(body.friendship_goals, 10),
+    profile_visibility: body.profile_visibility === "discoverable" ? "discoverable" : "private"
+  };
+
+  const { error } = await supabase.from("profiles").upsert(profile);
+  if (error) return NextResponse.json({ error: "Profile import failed." }, { status: 400 });
+  return NextResponse.json({ success: true, imported_fields: Object.keys(profile).filter(k => k !== "id") });
+}
