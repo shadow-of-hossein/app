@@ -1,12 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
-import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";\nimport { createHmac, timingSafeEqual } from "node:crypto";
 
 const allowedLanguages = new Set(["en","fa","de","fr","es","it","pt","ru","tr","ar","ja","ko","zh"]);
 const cleanList = (value: unknown, max = 20) =>
   Array.isArray(value) ? value.filter((x): x is string => typeof x === "string").map(x => x.trim()).filter(Boolean).slice(0, max) : [];
 
 export async function POST(request: Request) {
-  const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");\n  const importSecret = process.env.CHATGPT_IMPORT_SECRET;\n  if (!importSecret) return NextResponse.json({ error: "ChatGPT import connection is not configured." }, { status: 503 });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!token || !url || !key) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
