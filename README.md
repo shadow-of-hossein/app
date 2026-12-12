@@ -5,26 +5,30 @@ Responsive international friendship web app built with Next.js, React and Supaba
 - Email/password sign-up and sign-in
 - Editable profile with private or discoverable visibility
 - Browser-language default with English fallback
-- Same-declared-age-group discovery through a database RPC
+- Age-group discovery is allowed only when both profiles have age information imported from ChatGPT context
 - Friend requests, accept/decline, friends list and private text chat
 - Blocking and scoped profile summaries for existing connections
+- Authenticated ChatGPT profile-import endpoint at `POST /api/chatgpt/import-profile`
 
 ## Run locally
 1. Install Node.js 20+.
-2. Run npm install.
-3. Copy .env.example to .env.local.
-4. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY using the Supabase project URL and publishable/anon key.
-5. Run npm run dev and open http://localhost:3000.
+2. Run `npm install`.
+3. Copy `.env.example` to `.env.local`.
+4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+5. Set `CHATGPT_IMPORT_SECRET` to a strong secret shared only with the trusted ChatGPT integration service. The import endpoint rejects unsigned requests.
+6. Run `npm run dev` and open http://localhost:3000.
 
 ## Checks
-- npm test
-- npx tsc --noEmit
-- npm run lint
-- npm run build
+- `npm test`
+- `npx tsc --noEmit`
+- `npm run lint`
+- `npm run build`
 
 ## Important limitations
-Age groups are self-declared and are not independently verified. Database discovery returns profiles only in the same declared age group; this is not a substitute for age assurance or moderation. Keep this as a controlled prototype until age assurance, reporting, moderation, account deletion, abuse response, privacy terms and security review are implemented.
+The standalone website cannot read ChatGPT conversation history or the email on a ChatGPT account. A separately implemented ChatGPT App/integration must obtain the user's consent, prepare the approved profile data and send a signed request to the import endpoint. The age-import endpoint is prepared but the ChatGPT App connection and its signing secret are not configured yet. Until that connection is active, age-based discovery remains disabled for profiles without imported age information.
 
-Not yet included: email notifications, video uploads/Canva integration, machine translation, profile verification, reporting/moderation workflows or production-grade account deletion. Selecting a UI language does not translate profile text or messages.
+The email shown in the app is the CommonGround sign-in email. It will match the ChatGPT account email only if the user signs up with that same address. Transactional friend-request email delivery still requires an email provider and its server-side credentials; displaying the account email alone does not send notifications.
+
+This remains a controlled prototype, not a production-ready social network. Age context import is not identity verification. Reporting, moderation, abuse response, privacy terms, deletion workflows, realtime chat, video uploads/Canva integration and machine translation are not yet implemented. Selecting a UI language does not translate profile text or messages.
 
 Never put a Supabase service-role key in client-side environment variables. Only a publishable/anon key belongs in the browser.
