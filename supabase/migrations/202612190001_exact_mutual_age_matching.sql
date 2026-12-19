@@ -11,13 +11,14 @@ begin
   if not exists (select 1 from pg_constraint where conname='profiles_preferred_age_range_check') then
     alter table public.profiles add constraint profiles_preferred_age_range_check
       check ((age_years is null and preferred_age_min is null and preferred_age_max is null)
-        or (age_years is not null and preferred_age_min between 13 and 120
+        or (age_years is not null and preferred_age_min is not null and preferred_age_max is not null
+          and preferred_age_min between 13 and 120
           and preferred_age_max between 13 and 120 and preferred_age_min <= preferred_age_max
           and ((age_years < 18 and preferred_age_max < 18) or (age_years >= 18 and preferred_age_min >= 18))));
   end if;
   if not exists (select 1 from pg_constraint where conname='profiles_age_group_consistency_check') then
     alter table public.profiles add constraint profiles_age_group_consistency_check
-      check (age_years is null or age_group = case when age_years < 18 then 'under_18' else '18_plus' end);
+      check (age_years is null or (age_group is not null and age_group = case when age_years < 18 then 'under_18' else '18_plus' end));
   end if;
 end $$;
 
@@ -69,3 +70,27 @@ revoke all on function public.discover_profiles() from public;
 revoke all on function public.send_friend_request(uuid) from public;
 grant execute on function public.discover_profiles() to authenticated;
 grant execute on function public.send_friend_request(uuid) to authenticated;
+
+create or replace function public.protect_imported_age_fields()
+returns trigger language plpgsql set search_path = public
+as $$
+begin
+  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
+    if tg_op = 'INSERT' then
+      if new.age_years is not null or new.age_group is not null
+        or new.age_group_source <> 'unknown' or new.age_group_status <> 'unavailable' then
+        raise exception 'Age information can only be imported by the trusted server integration';
+      end if;
+    elsif new.age_years is distinct from old.age_years
+      or new.age_group is distinct from old.age_group
+      or new.age_group_source is distinct from old.age_group_source
+      or new.age_group_status is distinct from old.age_group_status then
+      raise exception 'Age information can only be changed by the trusted server integration';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists protect_imported_age_fields on public.profiles;
+create trigger protect_imported_age_fields before insert or update on public.profiles
+for each row execute function public.protect_imported_age_fields();

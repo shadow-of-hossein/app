@@ -9,7 +9,8 @@ const cleanList = (value: unknown, max = 20) =>
 export async function POST(request: Request) {
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const importSecret = process.env.CHATGPT_IMPORT_SECRET;
-  if (!importSecret) return NextResponse.json({ error: "ChatGPT import connection is not configured." }, { status: 503 });
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!importSecret || !serviceRoleKey) return NextResponse.json({ error: "ChatGPT import connection is not configured." }, { status: 503 });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!token || !url || !key) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
@@ -58,7 +59,8 @@ export async function POST(request: Request) {
     profile_visibility: body.profile_visibility === "discoverable" ? "discoverable" : "private"
   };
 
-  const { error } = await supabase.from("profiles").upsert(profile);
+  const admin = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error } = await admin.from("profiles").upsert(profile);
   if (error) return NextResponse.json({ error: "Profile import failed." }, { status: 400 });
   return NextResponse.json({ success: true, imported_fields: Object.keys(profile).filter(k => k !== "id") });
 }
