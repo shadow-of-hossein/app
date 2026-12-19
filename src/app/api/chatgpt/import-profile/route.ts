@@ -34,14 +34,18 @@ export async function POST(request: Request) {
   try { body = JSON.parse(rawBody); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
 
   const displayName = typeof body.display_name === "string" ? body.display_name.trim().slice(0, 40) : "";
-  const ageGroup = body.age_group === "under_18" || body.age_group === "18_plus" ? body.age_group : null;
-  if (!displayName || !ageGroup) return NextResponse.json({ error: "Explicit display name and age information are required." }, { status: 400 });
+  const ageYears = typeof body.age_years === "number" && Number.isInteger(body.age_years) && body.age_years >= 13 && body.age_years <= 120 ? body.age_years : null;
+  if (!displayName || ageYears === null || body.consent_to_age_matching !== true) return NextResponse.json({ error: "Explicit display name, valid age and consent to age-based matching are required." }, { status: 400 });
+  const ageGroup = ageYears < 18 ? "under_18" : "18_plus";
 
   const rawLanguage = typeof body.ui_language === "string" ? body.ui_language.toLowerCase().slice(0, 2) : "en";
   const profile = {
     id: auth.user.id,
     display_name: displayName,
     age_group: ageGroup,
+    age_years: ageYears,
+    preferred_age_min: ageYears,
+    preferred_age_max: ageYears,
     age_group_source: "chatgpt_context",
     age_group_status: "inferred",
     country_code: typeof body.country_code === "string" ? body.country_code.slice(0, 12) : "OTHER",
